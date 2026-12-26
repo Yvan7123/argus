@@ -1,7 +1,7 @@
 # Argus 交付进度
 
 > 绝对路径：`/Users/mac/Documents/ChatGPT/app-manager/PROGRESS.md`  
-> 核对：2026-12-26 22:24 — 已安装 `~/Applications/Argus.app` **CFBundleVersion 12**
+> 核对：2026-12-26 23:07 — 准备发布第一个版本 **1.5.0**
 
 说明：每项开工或完工后更新本文件。
 
@@ -38,6 +38,10 @@
 结论：当前空闲内存/CPU 正常，30s 内未见泄漏迹象；**未再改代码**（已满足合理范围）。
 
 验证说明：性能采样期间 **未点击** 列表「退出」，未退出用户其他应用。
+
+## 发布
+
+- [ ] GitHub 第一个版本 **v1.5.0**：构建 `Argus-1.5.0.zip`，创建 Release，记录见 `CHANGELOG.md`
 
 ## 进行中
 

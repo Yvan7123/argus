@@ -2,6 +2,8 @@
 
 使用 SwiftUI 开发的 macOS 应用管理器，支持 macOS 13 及以上版本。界面跟随系统浅色或深色外观。
 
+当前版本 **1.5.0**，第一个公开发布。安装包见 [GitHub Releases](https://github.com/Yvan7123/argus/releases/tag/v1.5.0)，变更见 [CHANGELOG.md](CHANGELOG.md)。
+
 打开后先看到概览：应用数量、可用更新、Homebrew 状态、开发工具是否缺项，以及 GitHub 推荐入口。侧栏可进入应用、推荐、更新、开发环境和记录。右侧详情只在点选某一项后出现，关闭或切换分区后收起。
 
 ## 应用
