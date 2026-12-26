@@ -1,7 +1,7 @@
 # Argus 交付进度
 
 > 绝对路径：`/Users/mac/Documents/ChatGPT/app-manager/PROGRESS.md`  
-> 核对：2026-12-26 23:07 — 准备发布第一个版本 **1.5.0**
+> 核对：2026-12-26 23:08 — 已发布第一个版本 **v1.5.0**
 
 说明：每项开工或完工后更新本文件。
 
@@ -41,7 +41,9 @@
 
 ## 发布
 
-- [ ] GitHub 第一个版本 **v1.5.0**：构建 `Argus-1.5.0.zip`，创建 Release，记录见 `CHANGELOG.md`
+- [x] GitHub 第一个版本 **v1.5.0**：https://github.com/Yvan7123/argus/releases/tag/v1.5.0
+  - 安装包 `Argus-1.5.0.zip`
+  - 记录：`CHANGELOG.md`
 
 ## 进行中
 
