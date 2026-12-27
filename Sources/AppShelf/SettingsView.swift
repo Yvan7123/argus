@@ -43,9 +43,25 @@ struct SettingsView: View {
             Section("关于") {
                 LabeledContent("名称", value: ProductName.display)
                 LabeledContent("版本", value: lib.currentVersion)
+                LabeledContent("更新", value: lib.appUpdateStatus)
+                HStack {
+                    Button(lib.checkingAppUpdate ? "正在检查…" : "检查更新") {
+                        Task { await lib.checkAppUpdateNow() }
+                    }
+                    .disabled(lib.checkingAppUpdate || lib.downloadingAppUpdate)
+                    if lib.availableAppRelease != nil {
+                        Button(lib.downloadingAppUpdate ? "正在下载…" : "下载新版本") {
+                            lib.beginSelfUpdateFlow()
+                        }
+                        .disabled(lib.downloadingAppUpdate)
+                    }
+                }
+                Text("从 GitHub 读取最新发布。下载后需手动替换 Argus.app，不会自动覆盖当前应用。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 460)
+        .frame(width: 520, height: 600)
     }
 }

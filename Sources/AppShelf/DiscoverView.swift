@@ -111,6 +111,12 @@ struct DiscoverView: View {
                     .background(ShelfStyle.accent.opacity(0.14), in: Capsule())
                     .foregroundStyle(ShelfStyle.accent)
             }
+            if DiscoverFormat.isReleaseTag(item.latestTag) {
+                Text(item.latestTag ?? "")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 64, alignment: .trailing)
+            }
             Label(DiscoverFormat.stars(item.stars), systemImage: "star")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)

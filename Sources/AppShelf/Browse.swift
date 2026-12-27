@@ -7,6 +7,13 @@ enum AppSort: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum AppScope: String, CaseIterable, Identifiable {
+    case all = "全部"
+    case running = "运行中"
+    case updates = "可更新"
+    var id: String { rawValue }
+}
+
 enum Browse {
     static func matches(_ fields: [String], query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -28,13 +35,19 @@ enum Browse {
         source: Channel?,
         updates: [String: String],
         updatingID: String?,
-        onlyUpdates: Bool
+        onlyUpdates: Bool,
+        onlyRunning: Bool = false,
+        runningPaths: Set<String> = []
     ) -> [Entry] {
         apps.filter { app in
             if let source, app.channel != source { return false }
             if onlyUpdates {
                 let listed = updatingID == app.id || app.token.flatMap { updates[$0] } != nil
                 if !listed { return false }
+            }
+            if onlyRunning {
+                let path = RunningApps.normalizedBundlePath(app.id)
+                if !runningPaths.contains(path) { return false }
             }
             return matches(app, query: query)
         }

@@ -29,11 +29,13 @@ struct GitHubRelease: Codable, Hashable {
     let tag: String
     let pageURL: String
     let assets: [ReleaseAsset]
+    let notes: String?
 
     enum CodingKeys: String, CodingKey {
         case tag = "tag_name"
         case pageURL = "html_url"
         case assets
+        case notes = "body"
     }
 }
 
@@ -473,5 +475,14 @@ enum DiscoverFormat {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         return formatter.string(fromByteCount: Int64(bytes))
+    }
+
+    static func latestVersion(_ tag: String?) -> String {
+        tag ?? "读取中"
+    }
+
+    static func isReleaseTag(_ tag: String?) -> Bool {
+        guard let tag, !tag.isEmpty else { return false }
+        return !["无发布版本", "暂时无法读取", "读取失败", "读取中"].contains(tag)
     }
 }

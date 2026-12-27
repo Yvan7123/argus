@@ -84,7 +84,7 @@ struct SelfUpdateBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button("查看", action: onUpdate)
+            Button("更新", action: onUpdate)
                 .controlSize(.small)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")

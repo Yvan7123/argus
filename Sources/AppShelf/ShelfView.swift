@@ -90,12 +90,13 @@ struct ShelfView: View {
         } message: {
             Text("将执行 brew install --cask " + (pendingDiscover?.cask ?? "") + "。")
         }
-        .alert("安装新版本？", isPresented: $lib.showSelfUpdateConfirm) {
+        .alert("下载 Argus 新版本？", isPresented: $lib.showSelfUpdateConfirm) {
             Button("取消", role: .cancel) { lib.showSelfUpdateConfirm = false }
-            Button("在 Finder 中查看") { lib.openSelfUpdateInstructions() }
+            Button("打开发布页") { lib.openSelfUpdateInstructions() }
+            Button("下载") { Task { await lib.downloadAppUpdate() } }
         } message: {
             if let release = lib.availableAppRelease {
-                Text("当前 \(lib.currentVersion) → \(release.version)。Argus 不会自动替换自身；请按说明手动替换 Argus.app。")
+                Text("当前 \(lib.currentVersion) → \(release.version)。将下载安装包到「下载」文件夹。Argus 不会自动替换自身，解压后请手动替换 Argus.app。")
             }
         }
     }
@@ -120,6 +121,14 @@ struct ShelfView: View {
                 content
             }
             .navigationSplitViewStyle(.balanced)
+        }
+    }
+
+    private func appsCountLabel(_ count: Int) -> String {
+        switch workspace.appScope {
+        case .all: return "\(count) 个应用"
+        case .running: return "\(count) 个运行中"
+        case .updates: return "\(count) 个可更新"
         }
     }
 
@@ -291,7 +300,16 @@ struct ShelfView: View {
     private func appBrowser(onlyUpdates: Bool) -> some View {
         let filterQuery = onlyUpdates ? "" : workspace.confirmedAppQuery
         let visible = Browse.sorted(
-            Browse.visible(lib.apps, query: filterQuery, source: onlyUpdates ? nil : workspace.source, updates: lib.updates, updatingID: lib.updatingApp, onlyUpdates: onlyUpdates),
+            Browse.visible(
+                lib.apps,
+                query: filterQuery,
+                source: onlyUpdates ? nil : workspace.source,
+                updates: lib.updates,
+                updatingID: lib.updatingApp,
+                onlyUpdates: onlyUpdates || workspace.appScope == .updates,
+                onlyRunning: !onlyUpdates && workspace.appScope == .running,
+                runningPaths: runningApps.paths
+            ),
             by: workspace.sort
         )
         return VStack(alignment: .leading, spacing: 0) {
@@ -301,6 +319,9 @@ struct ShelfView: View {
                 } else {
                     appsHeader(count: visible.count)
                 }
+            }
+            if !onlyUpdates {
+                appScopeBar
             }
             Divider()
             if visible.isEmpty {
@@ -331,9 +352,26 @@ struct ShelfView: View {
             .clipped()
     }
 
+    private var appScopeBar: some View {
+        HStack(spacing: 8) {
+            ForEach(AppScope.allCases) { scope in
+                Button(scope.rawValue) { workspace.appScope = scope }
+                    .buttonStyle(.plain)
+                    .font(.caption.weight(workspace.appScope == scope ? .semibold : .regular))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(workspace.appScope == scope ? ShelfStyle.accent.opacity(0.16) : Color.clear, in: Capsule())
+                    .foregroundStyle(workspace.appScope == scope ? ShelfStyle.accent : Color.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
     private func appsHeader(count: Int) -> some View {
         HStack(spacing: 12) {
-            Text("\(count) 个应用").foregroundStyle(.secondary)
+            Text(appsCountLabel(count)).foregroundStyle(.secondary)
             Spacer()
             Picker("来源", selection: $workspace.source) {
                 Text("全部来源").tag(Optional<Channel>.none)
@@ -399,6 +437,8 @@ struct ShelfView: View {
     private func emptyText(onlyUpdates: Bool, filterQuery: String) -> String {
         if !filterQuery.isEmpty { return "没有与「\(filterQuery)」匹配的应用" }
         if let busy = lib.busy { return busy }
+        if !onlyUpdates, workspace.appScope == .running { return "当前没有正在运行的已扫描应用。" }
+        if !onlyUpdates, workspace.appScope == .updates { return "当前没有可更新的应用。" }
         if onlyUpdates {
             if !lib.brewInstalled { return "未检测到 Homebrew，因此无法列出 cask 更新。" }
             return lib.checked ? "当前没有可用的 Homebrew 应用更新。" : "点「检查更新」后，可升级的 Homebrew 应用会出现在这里。"
@@ -463,9 +503,18 @@ private struct AppListRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(nsImage: AppIconCache.image(for: app.id))
-                .resizable()
-                .frame(width: 32, height: 32)
+            ZStack(alignment: .bottomTrailing) {
+                Image(nsImage: AppIconCache.image(for: app.id))
+                    .resizable()
+                    .frame(width: 32, height: 32)
+                if isRunning {
+                    Circle()
+                        .fill(ShelfStyle.accent)
+                        .frame(width: 8, height: 8)
+                        .overlay(Circle().strokeBorder(.background, lineWidth: 1.5))
+                        .offset(x: 1, y: 1)
+                }
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(app.name).font(.body.weight(.medium)).lineLimit(1)
                 HStack(spacing: 6) {

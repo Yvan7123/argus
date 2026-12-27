@@ -67,6 +67,7 @@ struct InspectorView: View {
 private struct AppInspector: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var workspace: Workspace
+    @EnvironmentObject private var runningApps: RunningAppsObserver
     let app: Entry
 
     var body: some View {
@@ -82,6 +83,11 @@ private struct AppInspector: View {
                         Label(app.channel.rawValue, systemImage: app.channel.symbol)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if runningApps.isRunning(appPath: app.id) {
+                            Text("已打开")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(ShelfStyle.accent)
+                        }
                     }
                 }
                 if let update = app.token.flatMap({ lib.updates[$0] }) {
@@ -123,9 +129,17 @@ private struct AppInspector: View {
   @ViewBuilder
     private var actionButtons: some View {
         VStack(spacing: 8) {
-            Button("打开应用") { lib.open(app.url) }
-                .buttonStyle(.borderedProminent)
-                .frame(maxWidth: .infinity)
+            if runningApps.isRunning(appPath: app.id) {
+                Button("切换到应用") { lib.open(app.url) }
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity)
+                Button("退出") { lib.quit(app: app) }
+                    .frame(maxWidth: .infinity)
+            } else {
+                Button("打开应用") { lib.open(app.url) }
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity)
+            }
             Button("在 Finder 中显示") { lib.reveal(app.url) }
                 .frame(maxWidth: .infinity)
             if app.channel == .store {
@@ -225,7 +239,7 @@ private struct DiscoverInspector: View {
                     field("分类", item.category)
                     field("星标", DiscoverFormat.stars(item.stars))
                     field("语言", item.language.isEmpty ? "—" : item.language)
-                    field("最新版本", item.latestTag ?? "选中后读取")
+                    field("最新版本", DiscoverFormat.latestVersion(item.latestTag))
                     field("安装包", item.downloadName ?? "尚未找到 Mac 安装包")
                     field("大小", DiscoverFormat.size(item.downloadSize))
                     field("本机", installed == nil ? "未安装" : "已安装")

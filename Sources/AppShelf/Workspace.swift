@@ -41,6 +41,7 @@ final class Workspace: ObservableObject {
     @Published var confirmedAppQuery = ""
     @Published var source: Channel?
     @Published var sort = AppSort.name
+    @Published var appScope = AppScope.all
     @Published var inspector: InspectorItem?
     @Published var confirmUninstall = false
     @Published var confirmUpdateAll = false

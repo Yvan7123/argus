@@ -54,6 +54,10 @@ struct DiscoverTests {
         let release = try JSONDecoder().decode(GitHubRelease.self, from: json)
         let item = DiscoverMerge.apply(release: release, to: DiscoverCatalog.item("IINA", "iina/iina", "player", "影音", "iina"), arch: .arm64)
         #expect(item.latestTag == "v1.3.5")
+        #expect(DiscoverFormat.latestVersion(nil) == "读取中")
+        #expect(DiscoverFormat.isReleaseTag("v1.3.5"))
+        #expect(!DiscoverFormat.isReleaseTag("暂时无法读取"))
+        #expect(!DiscoverFormat.isReleaseTag(nil))
         #expect(item.downloadName == "IINA.v1.3.5.dmg")
         #expect(DiscoverFormat.stars(47000) == "47k")
     }

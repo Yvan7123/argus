@@ -18,6 +18,8 @@ struct BrowseTests {
         #expect(Browse.visible(apps, query: "", source: .store, updates: updates, updatingID: nil, onlyUpdates: false).map(\.name) == ["Gamma"])
         #expect(Browse.visible(apps, query: "", source: nil, updates: updates, updatingID: nil, onlyUpdates: true).map(\.name) == ["Beta"])
         #expect(Browse.visible(apps, query: "2.4", source: nil, updates: updates, updatingID: nil, onlyUpdates: false).map(\.name) == ["Beta"])
+        #expect(Browse.visible(apps, query: "", source: nil, updates: updates, updatingID: nil, onlyUpdates: true).map(\.name) == ["Beta"])
+        #expect(Browse.visible(apps, query: "", source: nil, updates: updates, updatingID: nil, onlyUpdates: false, onlyRunning: true, runningPaths: ["/Applications/Gamma.app"]).map(\.name) == ["Gamma"])
     }
 
     @Test func sortsByNameVersionAndSource() {

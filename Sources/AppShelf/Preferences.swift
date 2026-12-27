@@ -24,20 +24,48 @@ struct AppRelease: Codable, Equatable {
     let version: String
     let notes: String
     let url: String?
+    var downloadURL: String? = nil
+    var downloadName: String? = nil
 }
 
 enum AppVersionCheck {
+    static let repo = "Yvan7123/argus"
     static let dismissKey = "dismissedAppReleaseVersion"
     static let lastCheckKey = "lastAppReleaseCheck"
     static let checkInterval: TimeInterval = 4 * 3600
+
+    static func normalizedVersion(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("v") { return String(trimmed.dropFirst()) }
+        return trimmed
+    }
+
+    static func release(from github: GitHubRelease) -> AppRelease {
+        let zip = github.assets.first {
+            let name = $0.name.lowercased()
+            return name.hasSuffix(".zip") && name.contains("argus")
+        } ?? github.assets.first { $0.name.lowercased().hasSuffix(".zip") }
+        let notes = github.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return AppRelease(
+            version: normalizedVersion(github.tag),
+            notes: notes.isEmpty ? "GitHub 上有新的 Argus 版本。" : notes,
+            url: github.pageURL,
+            downloadURL: zip?.downloadURL,
+            downloadName: zip?.name
+        )
+    }
+
+    static func fetchLatest(session: URLSession = GitHubDiscover.session()) async throws -> AppRelease {
+        release(from: try await GitHubDiscover.latestRelease(repo: repo, session: session))
+    }
 
     static func isNewer(candidate: String, than current: String) -> Bool {
         compare(candidate, current) == .orderedDescending
     }
 
     static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
-        let left = lhs.split(separator: ".").map { Int($0) ?? 0 }
-        let right = rhs.split(separator: ".").map { Int($0) ?? 0 }
+        let left = normalizedVersion(lhs).split(separator: ".").map { Int($0) ?? 0 }
+        let right = normalizedVersion(rhs).split(separator: ".").map { Int($0) ?? 0 }
         let count = max(left.count, right.count)
         for i in 0..<count {
             let l = i < left.count ? left[i] : 0

@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
-  "notes": "第一个公开发布：三栏界面、应用搜索、推荐下载、开发环境和按需展开的详情。",
-  "url": "https://github.com/Yvan7123/argus/releases/tag/v1.5.0"
+  "version": "1.6.0",
+  "notes": "概览显示运行中应用，列表可筛选，并从 GitHub 检查 Argus 自身更新。",
+  "url": "https://github.com/Yvan7123/argus/releases/tag/v1.6.0"
 }

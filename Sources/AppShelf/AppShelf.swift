@@ -39,6 +39,8 @@ import SwiftUI
                 Button("检查更新") { Task { await library.reload(refresh: true) } }
                     .keyboardShortcut("r")
                     .disabled(library.busy != nil)
+                Button("检查 Argus 更新…") { Task { await library.checkAppUpdateNow() } }
+                    .disabled(library.checkingAppUpdate || library.downloadingAppUpdate)
                 Button("添加扫描目录…") { Task { await library.folder() } }
                     .disabled(library.busy != nil)
                 Divider()

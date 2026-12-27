@@ -3,14 +3,20 @@ import SwiftUI
 struct OverviewView: View {
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var workspace: Workspace
+    @EnvironmentObject private var runningApps: RunningAppsObserver
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("看看这台 Mac 上有什么、什么该更新、开发工具是否齐，以及 GitHub 上流行的 Mac 软件。")
                     .foregroundStyle(.secondary)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     metric("应用", value: lib.apps.isEmpty && lib.busy != nil ? "…" : "\(lib.apps.count)", detail: "已扫描到的应用", symbol: "square.grid.2x2") {
+                        workspace.appScope = .all
+                        workspace.show(.apps)
+                    }
+                    metric("运行中", value: "\(runningEntries.count)", detail: runningDetail, symbol: "play.circle") {
+                        workspace.appScope = .running
                         workspace.show(.apps)
                     }
                     metric("可用更新", value: updateValue, detail: updateDetail, symbol: "arrow.down.circle") {
@@ -27,11 +33,78 @@ struct OverviewView: View {
                     }
                 }
                 if !lib.brewInstalled { HomebrewBanner() }
+                runningStrip
                 recent
             }
             .padding(24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task {
+            if lib.recommendations.isEmpty { await lib.loadDiscover() }
+        }
+    }
+
+    private var runningEntries: [Entry] {
+        lib.apps
+            .filter { runningApps.isRunning(appPath: $0.id) }
+            .sorted { (lib.memoryMB[$0.id] ?? 0) > (lib.memoryMB[$1.id] ?? 0) }
+    }
+
+    private var runningDetail: String {
+        let total = runningEntries.compactMap { lib.memoryMB[$0.id] }.reduce(0, +)
+        if runningEntries.isEmpty { return "已扫描应用里暂无正在运行的" }
+        if total > 0 { return "合计 " + MemoryFootprint.format(total) }
+        return "点进去可只看正在运行的应用"
+    }
+
+    private var runningStrip: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("正在运行").font(.headline)
+                Spacer()
+                Button("查看全部") {
+                    workspace.appScope = .running
+                    workspace.show(.apps)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(ShelfStyle.accent)
+            }
+            if runningEntries.isEmpty {
+                Text("打开应用后，这里会显示图标和内存占用。")
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 8)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(runningEntries.prefix(10)) { app in
+                            Button {
+                                workspace.appScope = .running
+                                workspace.show(.apps)
+                                workspace.inspector = .app(app.id)
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Image(nsImage: AppIconCache.image(for: app.id))
+                                        .resizable()
+                                        .frame(width: 36, height: 36)
+                                    Text(app.name)
+                                        .font(.caption)
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(lib.memoryMB[app.id].map { MemoryFootprint.format($0) } ?? "—")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(width: 84)
+                                .padding(.vertical, 10)
+                                .shelfCard()
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(app.name)，\(lib.memoryLabel(for: app))")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var updateValue: String {

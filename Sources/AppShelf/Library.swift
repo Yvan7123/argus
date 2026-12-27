@@ -17,6 +17,9 @@ import AppKit
     @Published var refreshSchedule: RefreshSchedule
     @Published var availableAppRelease: AppRelease?
     @Published var showSelfUpdateConfirm = false
+    @Published var appUpdateStatus = "尚未检查 Argus 更新"
+    @Published var checkingAppUpdate = false
+    @Published var downloadingAppUpdate = false
     @Published var recommendations = [MacAppRecommendation]()
     @Published var discoverBusy = false
     @Published var discoverStatus = "打开推荐后会读取 GitHub 热门 Mac 软件"
@@ -117,19 +120,37 @@ import AppKit
         let now = Date()
         let last = defaults.object(forKey: AppVersionCheck.lastCheckKey) as? Date
         guard AppVersionCheck.shouldCheck(now: now, last: last) else { return }
-        defaults.set(now, forKey: AppVersionCheck.lastCheckKey)
-        await refreshAppRelease()
+        await refreshAppRelease(force: false)
     }
 
-    func refreshAppRelease() async {
-        let release = AppVersionCheck.bundledRelease()
-        guard let release,
-              AppVersionCheck.isNewer(candidate: release.version, than: currentVersion),
-              AppVersionCheck.dismissedVersion(defaults: defaults) != release.version else {
-            availableAppRelease = nil
-            return
+    func checkAppUpdateNow() async {
+        await refreshAppRelease(force: true)
+    }
+
+    func refreshAppRelease(force: Bool = false) async {
+        guard !checkingAppUpdate else { return }
+        checkingAppUpdate = true
+        appUpdateStatus = "正在检查 Argus 更新"
+        defer { checkingAppUpdate = false }
+        do {
+            let release = try await AppVersionCheck.fetchLatest()
+            defaults.set(Date(), forKey: AppVersionCheck.lastCheckKey)
+            if AppVersionCheck.isNewer(candidate: release.version, than: currentVersion) {
+                if !force, AppVersionCheck.dismissedVersion(defaults: defaults) == release.version {
+                    availableAppRelease = nil
+                    appUpdateStatus = "已忽略 \(release.version)"
+                } else {
+                    availableAppRelease = release
+                    appUpdateStatus = "发现新版本 \(release.version)"
+                }
+            } else {
+                availableAppRelease = nil
+                appUpdateStatus = "已是最新版本 \(currentVersion)"
+            }
+        } catch {
+            appUpdateStatus = error.localizedDescription
+            if force { failure = error.localizedDescription }
         }
-        availableAppRelease = release
     }
 
     func dismissAppRelease() {
@@ -137,6 +158,7 @@ import AppKit
             AppVersionCheck.dismiss(version, defaults: defaults)
         }
         availableAppRelease = nil
+        appUpdateStatus = "已忽略此版本"
     }
 
     func beginSelfUpdateFlow() {
@@ -149,11 +171,32 @@ import AppKit
             NSWorkspace.shared.open(link)
             return
         }
-        let dist = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        if FileManager.default.fileExists(atPath: dist.path) {
-            NSWorkspace.shared.activateFileViewerSelecting([dist])
+        status = "请打开发布页下载新版本，然后替换 Argus.app。"
+    }
+
+    func downloadAppUpdate() async {
+        showSelfUpdateConfirm = false
+        guard let release = availableAppRelease else { return }
+        guard let link = release.downloadURL, let remote = URL(string: link), let name = release.downloadName else {
+            openSelfUpdateInstructions()
+            return
         }
-        status = "请在 Finder 中替换 Argus.app，然后重新打开。"
+        guard !downloadingAppUpdate else { return }
+        downloadingAppUpdate = true
+        appUpdateStatus = "正在下载 \(name)"
+        let journalID = journal.begin("下载 Argus " + release.version)
+        defer { downloadingAppUpdate = false }
+        do {
+            let file = try await GitHubDiscover.download(remote, named: name)
+            journal.finish(journalID, .done, file.path)
+            reveal(file)
+            status = name + " 已下载。解压后替换 Argus.app，再重新打开。"
+            appUpdateStatus = "已下载 \(name)，请替换后重新打开"
+        } catch {
+            journal.finish(journalID, .failed, error.localizedDescription)
+            failure = error.localizedDescription
+            appUpdateStatus = error.localizedDescription
+        }
     }
 
     func upgrade(_ app: Entry) async {
@@ -331,14 +374,20 @@ import AppKit
             let release = try await GitHubDiscover.latestRelease(repo: repo)
             recommendations[index] = DiscoverMerge.apply(release: release, to: recommendations[index])
         } catch let error as DiscoverError {
+            var next = recommendations[index]
             if case .http(404) = error {
-                var next = recommendations[index]
                 next.latestTag = "无发布版本"
-                recommendations[index] = next
+            } else if case .rateLimited = error {
+                next.latestTag = "暂时无法读取"
             } else {
-                discoverStatus = error.localizedDescription
+                next.latestTag = "读取失败"
             }
+            recommendations[index] = next
+            discoverStatus = error.localizedDescription
         } catch {
+            var next = recommendations[index]
+            next.latestTag = "读取失败"
+            recommendations[index] = next
             discoverStatus = error.localizedDescription
         }
     }
